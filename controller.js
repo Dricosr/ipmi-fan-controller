@@ -40,8 +40,10 @@ const BMC = config.bmc || {};
 const BMC_NAMES = ['CPU_FAN1','CPU_FAN2','REAR_FAN1','REAR_FAN2','FRNT_FAN1','FRNT_FAN2','FRNT_FAN3','FRNT_FAN4'];
 const FAN_NAMES = (config.fanNames && Array.isArray(config.fanNames) && config.fanNames.length === 8)
   ? config.fanNames
-  : ['CPU_FAN1','REAR_FAN1','REAR_FAN2','FRNT_FAN1','FRNT_FAN2','FRNT_FAN3','FRNT_FAN4','CPU_FAN2'];
-const FAN_SLOTS = 7; // controláveis via -raw 0x3a (a 8ª fan, CPU_FAN2, fica em auto da BMC)
+  : ['CPU_FAN1','CPU_FAN2','REAR_FAN1','REAR_FAN2','FRNT_FAN1','FRNT_FAN2','FRNT_FAN3','FRNT_FAN4'];
+// O comando 0x3a tem 7 bytes de duty, que controlam os canais SDR 18..24 (slots 2..8).
+// O slot 1 (CPU_FAN1 / SDR 17) NÃO é endereçável pelo comando (e NUNCA usamos o modo auto).
+const FAN_SLOTS = 7;
 const GLOBAL_MIN = (config.behavior && config.behavior.globalMin) || 20;
 const TEST_DURATION_MS = ((config.behavior && config.behavior.testDurationSec) || 10) * 1000;
 let sensorIntervalSec = (config.sensor && config.sensor.interval) || 2;
@@ -236,12 +238,12 @@ function parseGetAllSensors(body) {
     if (tempMap[name] != null && unit === 1 && real != null) out.temps[tempMap[name]] = Math.round(real);
     const fanIdx = BMC_NAMES.indexOf(name);
     if (fanIdx >= 0 && unit === 18) {
-      out.fans[fanIdx] = { position: fanIdx + 1, name: FAN_NAMES[fanIdx], sdrId: 17 + fanIdx, rpm: real != null && real > 0 ? Math.round(real) : null, detected: real != null && real > 0, writable: fanIdx < FAN_SLOTS };
+      out.fans[fanIdx] = { position: fanIdx + 1, name: FAN_NAMES[fanIdx], sdrId: 17 + fanIdx, rpm: real != null && real > 0 ? Math.round(real) : null, detected: real != null && real > 0, writable: fanIdx >= 1 };
     }
     if ((unit === 4 || unit === 5) && real != null) out.volts[name] = Math.round(real * 1000) / 1000;
   }
   for (let i = 0; i < FAN_NAMES.length; i++) {
-    if (!out.fans[i]) out.fans[i] = { position: i + 1, name: FAN_NAMES[i], sdrId: 17 + i, rpm: null, detected: false, writable: i < FAN_SLOTS };
+    if (!out.fans[i]) out.fans[i] = { position: i + 1, name: FAN_NAMES[i], sdrId: 17 + i, rpm: null, detected: false, writable: i >= 1 };
   }
   return out;
 }
@@ -325,20 +327,30 @@ function curvePct(curve, temp) {
 }
 
 function computeDuties() {
+  // 7 bytes de duty -> slots 2..8 (o slot 1 / CPU_FAN1 não é endereçável pelo comando 0x3a)
   const duties = new Array(FAN_SLOTS).fill(GLOBAL_MIN);
-  for (let s = 1; s <= FAN_SLOTS; s++) {
-    const m = fanMapping[s] || { sensor: 'mb', curve: 'cpu' };
+  for (let k = 0; k < FAN_SLOTS; k++) {
+    const slot = k + 2;
+    const m = fanMapping[slot] || { sensor: 'mb', curve: 'cpu' };
     const val = sensorVal(m.sensor);
     let pct = curvePct(m.curve, val);
     if (pct == null) pct = 100; // sensor indisponível -> alto (seguro)
-    duties[s - 1] = pct;
+    duties[k] = pct;
   }
   const now = Date.now();
   for (const [slot, end] of Object.entries(testOverride)) {
-    if (now < end) duties[Number(slot) - 1] = 100;
+    const k = Number(slot) - 2;
+    if (k >= 0 && k < FAN_SLOTS && now < end) duties[k] = 100;
     else delete testOverride[slot];
   }
   return duties;
+}
+
+// Converte os 7 bytes de duty (slots 2..8) no array de 8 posições usado pela UI
+function dutiesForUI(d7) {
+  const arr = new Array(FAN_NAMES.length).fill(null);
+  for (let k = 0; k < FAN_SLOTS; k++) arr[k + 1] = (d7 && d7[k] != null) ? d7[k] : null;
+  return arr;
 }
 
 let controlBusy = false;
@@ -379,9 +391,10 @@ async function controlTickInner() {
       if (failCount >= 2) {
         await setFans(new Array(FAN_SLOTS).fill(100)); // fallback: falhas consecutivas -> todas 100%
         latestMode = '00';
-        latestDuties = new Array(FAN_SLOTS).fill('64');
+        latestDuties = dutiesForUI(new Array(FAN_SLOTS).fill('64'));
         lastError = 'BMC sem comunicação — fans a 100%';
-        log('FALLBACK (falha ' + failCount + 'x): BMC sem comunicação — fans a 100% | ' + (s.reason || ''));
+        // loga só na transição e a cada ~10 min (evita encher o log em outages longos)
+        if (failCount === 2 || failCount % 200 === 0) log('FALLBACK (falha ' + failCount + 'x): BMC sem comunicação — fans a 100% | ' + (s.reason || ''));
       } else {
         lastError = 'leitura instável (falha ' + failCount + '/2) — mantendo duties atuais';
         log('leitura instável (' + (s.reason || '') + ') — mantendo fans, sem FALLBACK');
@@ -396,11 +409,11 @@ async function controlTickInner() {
       const r = await setFans(duties);
       if (r.code !== 0) { lastError = 'set falhou: ' + (r.err || r.out).trim(); log('set falhou: ' + lastError); return; }
       const st = await readFanStatus();
-      latestMode = st.mode; latestDuties = st.duties;
-      log('fans: ' + duties.map((d, i) => FAN_NAMES[i] + '=' + d + '%').join(' '));
+      latestMode = st.mode; latestDuties = dutiesForUI(st.duties);
+      log('fans: ' + duties.map((d, k) => FAN_NAMES[k + 1] + '=' + d + '%').join(' '));
     } else {
       const st = await readFanStatus();
-      latestMode = st.mode; latestDuties = st.duties;
+      latestMode = st.mode; latestDuties = dutiesForUI(st.duties);
     }
   } catch (e) {
     lastError = String(e && e.message || e);
@@ -414,7 +427,7 @@ function restartControl() { if (controlTimer) clearInterval(controlTimer); start
 
 async function testFan(slot) {
   const s = parseInt(slot, 10);
-  if (s < 1 || s > FAN_SLOTS) return { ok: false, error: 'slot inválido (1-' + FAN_SLOTS + ')' };
+  if (s < 2 || s > FAN_SLOTS + 1) return { ok: false, error: 'slot inválido (2-' + (FAN_SLOTS + 1) + ')' };
   testOverride[s] = Date.now() + TEST_DURATION_MS;
   controlTick();
   return { ok: true, slot: s, seconds: TEST_DURATION_MS / 1000 };
@@ -466,7 +479,7 @@ function startServer() {
             const validSensors = ['gpu0', 'gpu1', 'gpu', 'cpu_bsp1', 'cpu_ap1', 'mb'];
             const validCurves = ['cpu', 'gpu0', 'gpu1', 'gpu', 'mobo'];
             const cleanMap = {};
-            for (let s = 1; s <= FAN_SLOTS; s++) {
+            for (let s = 2; s <= FAN_SLOTS + 1; s++) {
               const m = nc.fanMapping[s];
               if (m && validSensors.includes(m.sensor) && validCurves.includes(m.curve)) cleanMap[s] = { sensor: m.sensor, curve: m.curve };
             }
@@ -539,8 +552,8 @@ function startServer() {
 async function shutdown() {
   if (stopping) return;
   stopping = true;
-  log('=== Encerrando — restaurando modo automático ===');
-  try { await setAuto(); } catch (_) {}
+  log('=== Encerrando — fans a 100% (modo auto NÃO é usado) ===');
+  try { await setFans(new Array(FAN_SLOTS).fill(100)); } catch (_) {}
   if (bmcSessionCookie) {
     log('BMC: logout da sessão no encerramento…');
     try { await bmcHttp('POST', '/rpc/WEBSES/logout.asp', null, 3000, bmcSessionCookie); } catch (_) {}

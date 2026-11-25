@@ -151,7 +151,7 @@ Depois, abra **http://127.0.0.1:3041** no navegador.
   "server": { "host": "127.0.0.1", "port": 3041 },
   "bmc": { "address": "192.168.18.200", "user": "admin", "password": "admin" },
   "sensor": { "interval": 3 },
-  "fanNames": ["CPU_FAN1","REAR_FAN1","REAR_FAN2","FRNT_FAN1","FRNT_FAN2","FRNT_FAN3","FRNT_FAN4","CPU_FAN2"],
+  "fanNames": ["CPU_FAN1","CPU_FAN2","REAR_FAN1","REAR_FAN2","FRNT_FAN1","FRNT_FAN2","FRNT_FAN3","FRNT_FAN4"],
   "ipmi": { "dir": "C:\\Program Files\\ipmicfg\\ipmi_1.27.1\\Windows\\64bit" },
   "behavior": { "interval": 5, "globalMin": 20, "testDurationSec": 10 },
   "curves": {
@@ -161,13 +161,13 @@ Depois, abra **http://127.0.0.1:3041** no navegador.
     "mobo": { "35": 0, "38": 20, "41": 40, "44": 60, "47": 80, "50": 100 }
   },
   "fanMapping": {
-    "1": { "sensor": "cpu_bsp1", "curve": "cpu" },
-    "2": { "sensor": "mb", "curve": "mobo" },
+    "2": { "sensor": "cpu_bsp1", "curve": "cpu" },
     "3": { "sensor": "mb", "curve": "mobo" },
-    "4": { "sensor": "gpu0", "curve": "gpu0" },
+    "4": { "sensor": "mb", "curve": "mobo" },
     "5": { "sensor": "mb", "curve": "mobo" },
-    "6": { "sensor": "gpu1", "curve": "gpu1" },
-    "7": { "sensor": "mb", "curve": "mobo" }
+    "6": { "sensor": "mb", "curve": "mobo" },
+    "7": { "sensor": "mb", "curve": "mobo" },
+    "8": { "sensor": "mb", "curve": "mobo" }
   },
   "log": { "dir": "logs", "file": "fan_controller.log" }
 }
@@ -176,10 +176,10 @@ Depois, abra **http://127.0.0.1:3041** no navegador.
 > ⚠️ **Quirk do BMC:** a fan da P100 **só acelera quando TODAS as slots recebem duty** (com `0x00`
 > nas demais ela trava no mínimo). Por isso o app usa `globalMin: 20` — **nunca** envia `0x00`.
 >
-> ⚠️ **Nomes físicos vs BMC:** a BMC nomeia os slots de forma deslocada. O `controller.js` usa os
-> nomes **físicos** (silkscreen) no controle/UI (`fanNames`) e os nomes da BMC só para casar a leitura
-> de RPM. Fans das GPUs: **P100 #1 → FRNT_FAN1 (slot 4)** e **P100 #2 → FRNT_FAN3 (slot 6)**. A 8ª fan
-> (**CPU_FAN2**) não é controlável via `0x3a` (fica em auto da BMC).
+> ⚠️ **Slots e bytes de duty:** o comando `0x3a` tem **7 bytes de duty**, que controlam os canais
+> **SDR 18..24 = slots 2..8**. O **slot 1 (CPU_FAN1)** **não é endereçável** pelo comando. O app
+> **nunca usa o modo auto** (que passaria todas as fans para a BMC); em falha de comunicação com a
+> BMC aplica **100%** a todas. Fans das GPUs: **P100 #1 → FRNT_FAN1** e **P100 #2 → FRNT_FAN3**.
 
 ---
 

@@ -126,7 +126,7 @@ Abra **http://127.0.0.1:3041**:
   "server": { "host": "127.0.0.1", "port": 3041 },
   "bmc": { "address": "192.168.18.200", "user": "admin", "password": "admin" },
   "sensor": { "interval": 3 },
-  "fanNames": ["CPU_FAN1","REAR_FAN1","REAR_FAN2","FRNT_FAN1","FRNT_FAN2","FRNT_FAN3","FRNT_FAN4","CPU_FAN2"],
+  "fanNames": ["CPU_FAN1","CPU_FAN2","REAR_FAN1","REAR_FAN2","FRNT_FAN1","FRNT_FAN2","FRNT_FAN3","FRNT_FAN4"],
   "ipmi": { "dir": "C:\\Program Files\\ipmicfg\\ipmi_1.27.1\\Windows\\64bit" },
   "behavior": { "interval": 5, "globalMin": 20, "testDurationSec": 10 },
   "curves": {
@@ -136,13 +136,13 @@ Abra **http://127.0.0.1:3041**:
     "mobo": { "35": 0, "38": 20, "41": 40, "44": 60, "47": 80, "50": 100 }
   },
   "fanMapping": {
-    "1": { "sensor": "cpu_bsp1", "curve": "cpu" },
-    "2": { "sensor": "mb", "curve": "mobo" },
+    "2": { "sensor": "cpu_bsp1", "curve": "cpu" },
     "3": { "sensor": "mb", "curve": "mobo" },
-    "4": { "sensor": "gpu0", "curve": "gpu0" },
+    "4": { "sensor": "mb", "curve": "mobo" },
     "5": { "sensor": "mb", "curve": "mobo" },
-    "6": { "sensor": "gpu1", "curve": "gpu1" },
-    "7": { "sensor": "mb", "curve": "mobo" }
+    "6": { "sensor": "mb", "curve": "mobo" },
+    "7": { "sensor": "mb", "curve": "mobo" },
+    "8": { "sensor": "mb", "curve": "mobo" }
   },
   "log": { "dir": "logs", "file": "fan_controller.log" }
 }
@@ -247,24 +247,24 @@ O log registra as duties aplicadas (ex.: `fans: CPU_FAN1=25% REAR_FAN1=20% ... F
 
 ## 13. Mapeamento das Fans
 
-A BMC expõe **7 slots de duty** (+ modo) via `0x3a`; a **8ª fan não é controlável** por este comando.
-**Importante:** a BMC **nomeia os slots de forma deslocada** em relação ao silkscreen da placa.
-O app usa os nomes **físicos** (silkscreen) no controle/UI:
+A BMC expõe **7 bytes de duty** (+ modo) via `0x3a`. Testes físicos confirmaram que os bytes
+**1..7 controlam os canais SDR 18..24 = slots 2..8**; o **slot 1 (CPU_FAN1)** não é endereçável.
+Os nomes usados na UI são os **do silkscreen/BMC** (sem offset):
 
-| Slot | Nome físico (UI) | Nome que a BMC reporta | Controlável? |
-|------|------------------|------------------------|--------------|
-| 1 | CPU_FAN1 | CPU_FAN1 | ✅ |
-| 2 | REAR_FAN1 | CPU_FAN2 | ✅ |
-| 3 | REAR_FAN2 | REAR_FAN1 | ✅ |
-| 4 | **FRNT_FAN1** (GPU P100) | REAR_FAN2 | ✅ (curva GPU) |
-| 5 | FRNT_FAN2 | FRNT_FAN1 | ✅ |
-| 6 | FRNT_FAN3 | FRNT_FAN2 | ✅ |
-| 7 | FRNT_FAN4 | FRNT_FAN3 | ✅ |
-| 8 | CPU_FAN2 | FRNT_FAN4 | ❌ (auto da BMC) |
+| Slot | Nome (silkscreen/BMC) | Controlável? |
+|------|------------------------|--------------|
+| 1 | CPU_FAN1 | ❌ não endereçável pelo `0x3a` |
+| 2 | CPU_FAN2 | ✅ (byte 1) |
+| 3 | REAR_FAN1 | ✅ (byte 2) |
+| 4 | REAR_FAN2 | ✅ (byte 3) — **header vazio (sem fan)** |
+| 5 | **FRNT_FAN1** (GPU P100 #1) | ✅ (byte 4) |
+| 6 | FRNT_FAN2 | ✅ (byte 5) |
+| 7 | FRNT_FAN3 | ✅ (byte 6) — **header vazio (sem fan)** |
+| 8 | FRNT_FAN4 | ✅ (byte 7) |
 
-> As ventoinhas das **Tesla P100**: **P100 #1 → FRNT_FAN1 (slot 4, curva GPU 0)** e
-> **P100 #2 → FRNT_FAN3 (slot 6, curva GPU 1)**. A 8ª fan (**CPU_FAN2**) não é alcançada pelo
-> comando `0x3a` e permanece sob controle automático da BMC.
+> As ventoinhas das **Tesla P100**: **P100 #1 → FRNT_FAN1** e **P100 #2 → FRNT_FAN3**. O **slot 1
+> (CPU_FAN1)** não é endereçável pelo comando `0x3a` (7 bytes = slots 2..8), mas o app **nunca usa o
+> modo auto**: em falha de comunicação com a BMC aplica **100%** a todas as fans.
 
 ---
 

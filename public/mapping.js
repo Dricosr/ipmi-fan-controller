@@ -1,8 +1,8 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 const msg = $('#msg');
-const FAN_NAMES = ['CPU_FAN1','REAR_FAN1','REAR_FAN2','FRNT_FAN1','FRNT_FAN2','FRNT_FAN3','FRNT_FAN4','CPU_FAN2'];
-const WRITABLE = 7; // slots 1-7 controláveis; slot 8 (CPU_FAN2) = BMC auto
+const FAN_NAMES = ['CPU_FAN1','CPU_FAN2','REAR_FAN1','REAR_FAN2','FRNT_FAN1','FRNT_FAN2','FRNT_FAN3','FRNT_FAN4'];
+const FIRST_WRITABLE = 2; // 7 bytes de duty cobrem os slots 2..8; slot 1 (CPU_FAN1) não é endereçável
 const SENSOR_LABELS = { gpu0: 'GPU 0 (local)', gpu1: 'GPU 1 (local)', cpu_bsp1: 'CPU BSP1 (BMC)', cpu_ap1: 'CPU AP1 (BMC)', mb: 'MB (BMC)' };
 
 let mapping = {};
@@ -39,10 +39,10 @@ function buildRows() {
   tb.innerHTML = '';
   for (let s = 1; s <= 8; s++) {
     const tr = document.createElement('tr');
-    if (s > WRITABLE) {
-      // slot 8 = CPU_FAN2: não controlável via IPMI (fica em auto da BMC)
+    if (s < FIRST_WRITABLE) {
+      // slot 1 = CPU_FAN1: não endereçável pelo comando 0x3a (7 bytes cobrem os slots 2..8)
       tr.innerHTML = `<td>${s}</td><td>${FAN_NAMES[s - 1]}</td>
-        <td colspan="5" class="dim">⚠ não controlável via IPMI — a BMC mantém em automático</td>`;
+        <td colspan="5" class="dim">⚠ não controlável via IPMI (o comando 0x3a cobre os slots 2–8)</td>`;
       tb.appendChild(tr);
       continue;
     }

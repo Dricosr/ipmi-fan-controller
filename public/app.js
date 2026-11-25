@@ -64,6 +64,7 @@ function render(d) {
     }
     const g = (kind === 'gpu' && s && Array.isArray(s.gpus)) ? s.gpus.find(x => x.index === parseInt(key.slice(3), 10)) : null;
     if (g && g.util != null) sub += ` · util ${g.util}%`;
+    if (kind === 'gpu' && val == null) { sub = 'GPU não detectada (sem driver/dispositivo)'; title = ''; }
     c.innerHTML = `<h3>${label}</h3><div class="big">${val == null ? '—' : val + '°C'}</div>
       <div class="sub"${title}>${sub}</div>`;
     temps.appendChild(c);
@@ -79,9 +80,12 @@ function render(d) {
       const duty = duties[i];
       const pct = duty == null ? null : pctNum(duty);
       const dutyCell = f.writable === false
-        ? `<td class="dim">auto (BMC)</td>`
-        : `<td><div class="bar"><i style="width:${pct || 0}%"></i></div><span>${pct == null ? '—' : pct + '%'}</span></td>`;
-      tr.innerHTML = `<td>${f.position}</td><td>${f.name}</td><td>${f.rpm ?? 'N/A'}</td>${dutyCell}`;
+        ? `<td class="dim" title="Não endereçável pelo comando 0x3a (7 bytes cobrem os slots 2-8)">não controlável</td>`
+        : `<td><div class="bar"><i style="width:${pct || 0}%"></i></div><span>${pct == null ? '—' : pct + '%'}</span></td>`;;
+      const rpmCell = f.rpm == null
+        ? `<td class="dim" title="Nenhuma fan ligada neste header (header vazio)">sem fan</td>`
+        : `<td>${f.rpm}</td>`;
+      tr.innerHTML = `<td>${f.position}</td><td>${f.name}</td>${rpmCell}${dutyCell}`;
       tb.appendChild(tr);
     });
   }
