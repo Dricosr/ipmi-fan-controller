@@ -98,7 +98,7 @@ schtasks /run /tn "IPMI-FanController"
 
 ## 6. Web UI e API
 
-Abra **http://127.0.0.1:3041**:
+Abra **http://127.0.0.1:3041** (nesta máquina) ou **http://192.168.18.131:3041** (outros dispositivos da LAN — sem autenticação; firewall limitada à sub-rede local):
 
 | Página | Função |
 |--------|--------|
@@ -123,7 +123,7 @@ Abra **http://127.0.0.1:3041**:
 
 ```json
 {
-  "server": { "host": "127.0.0.1", "port": 3041 },
+  "server": { "host": "0.0.0.0", "port": 3041 },
   "bmc": { "address": "192.168.18.200", "user": "admin", "password": "admin" },
   "sensor": { "interval": 3 },
   "fanNames": ["CPU_FAN1","CPU_FAN2","REAR_FAN1","REAR_FAN2","FRNT_FAN1","FRNT_FAN2","FRNT_FAN3","FRNT_FAN4"],
@@ -150,7 +150,7 @@ Abra **http://127.0.0.1:3041**:
 
 | Chave | Descrição | Default |
 |-------|-----------|---------|
-| `server.host` / `server.port` | Onde a web UI escuta | `127.0.0.1` / `3041` |
+| `server.host` / `server.port` | Onde a web UI escuta (`0.0.0.0` = todas as interfaces/LAN) | `0.0.0.0` / `3041` |
 | `bmc.address` | Endereço da BMC (web HTTP) — **obrigatório** p/ leitura | — |
 | `bmc.user` / `bmc.password` | Credenciais da web da BMC | `admin` / `admin` |
 | `sensor.interval` | Segundos entre leituras/atualizações (1–60) | `3` |

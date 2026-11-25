@@ -52,7 +52,7 @@ O que **funcionou**:
 | **Linguagem** | **Node.js 24 LTS** | `spawn` passa args como array; zero deps |
 | **Leitura de sensores** | HTTP da **web da BMC** (`getallsensors.asp`) + `nvidia-smi` (todas as GPUs) | ~100-300ms por leitura |
 | **Controle das fans** | `IPMICFG-Win.exe` **1.27.1** via `-raw 0x3a ...` ([download](https://www.supermicro.com/wdl/utility/IPMICFG/Previous%20Releases/)) | Única forma de acessar o BMC ASRock |
-| **Web UI** | Node `http` puro (sem deps) | Dashboard/Mapping/Curvas/Config em `localhost:3041` |
+| **Web UI** | Node `http` puro (sem deps) | Dashboard/Mapping/Curvas/Config em `0.0.0.0:3041` (LAN) |
 | **Inicialização no logon** | **Task Scheduler** + `run_hidden.vbs` | Roda oculto a cada logon |
 | **Configuração** | `config.json` | BMC, intervalo, curvas, fanMapping, fanNames |
 
@@ -134,7 +134,7 @@ run_visible.bat
 setup_task.bat
 ```
 
-Depois, abra **http://127.0.0.1:3041** no navegador.
+Depois, abra **http://127.0.0.1:3041** (desta máquina) ou **http://192.168.18.131:3041** (outros dispositivos da LAN).
 
 ### Endpoints da API
 - `GET /api/state` — sensores, duties, mapping, teste ativo
@@ -148,7 +148,7 @@ Depois, abra **http://127.0.0.1:3041** no navegador.
 ## ⚙️ Config principal (`config.json`)
 ```json
 {
-  "server": { "host": "127.0.0.1", "port": 3041 },
+  "server": { "host": "0.0.0.0", "port": 3041 },
   "bmc": { "address": "192.168.18.200", "user": "admin", "password": "admin" },
   "sensor": { "interval": 3 },
   "fanNames": ["CPU_FAN1","CPU_FAN2","REAR_FAN1","REAR_FAN2","FRNT_FAN1","FRNT_FAN2","FRNT_FAN3","FRNT_FAN4"],
@@ -173,6 +173,9 @@ Depois, abra **http://127.0.0.1:3041** no navegador.
 }
 ```
 
+> ⚠️ **Acesso na rede:** a UI escuta em `0.0.0.0:3041` e **não tem autenticação** — a regra de
+> firewall está limitada à sub-rede local (`192.168.18.0/24`). **Não expor à internet.**
+>
 > ⚠️ **Quirk do BMC:** a fan da P100 **só acelera quando TODAS as slots recebem duty** (com `0x00`
 > nas demais ela trava no mínimo). Por isso o app usa `globalMin: 20` — **nunca** envia `0x00`.
 >
