@@ -1,8 +1,8 @@
 # monitor_bmc.ps1 — Observa flood de sessões/requisições na BMC e saúde do controller.
 # Uso:  powershell -ExecutionPolicy Bypass -File monitor_bmc.ps1
-# (ou simplesmente: & 'C:\Program Files\ipmicfg\app\monitor_bmc.ps1')
+# (ou simplesmente: & 'D:\ipmi-fan-controller\monitor_bmc.ps1')
 
-$log   = 'C:\Program Files\ipmicfg\app\logs\fan_controller.log'
+$log   = 'D:\ipmi-fan-controller\logs\fan_controller.log'
 $state = 'http://127.0.0.1:3041/api/state'
 
 Write-Host ('===== Monitor BMC @ ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' =====') -ForegroundColor Cyan

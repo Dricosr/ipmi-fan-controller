@@ -99,7 +99,7 @@ e sinais de flood (nº de logins, logouts com falha, `HTTP 503`, re-logins, leit
 ## 📁 Estrutura do projeto
 
 ```
-ipmicfg/app
+ipmi-fan-controller
 ├── controller.js          # App único (leitura + controle + web UI)
 ├── config.json            # BMC, intervalo, curvas, fanMapping, fanNames
 ├── public/                # Web UI (HTML/JS/CSS): dashboard, mapping, curvas, config

@@ -21,7 +21,7 @@ web BMC (getallsensors) + nvidia-smi ─▶ sensores ─▶ curvas ─▶ duties
                                                     └──────────── web UI :3041 ◀────────┘
 ```
 
-**Localização:** `C:\Program Files\ipmicfg\app`
+**Localização:** `D:\ipmi-fan-controller`
 
 ---
 
@@ -33,7 +33,7 @@ web BMC (getallsensors) + nvidia-smi ─▶ sensores ─▶ curvas ─▶ duties
 | IPMICFG 1.27.1 | `C:\Program Files\ipmicfg\ipmi_1.27.1\Windows\64bit` | **1.38.0 não funciona** |
 | nvidia-smi | `C:\Windows\System32\nvidia-smi.exe` | Driver NVIDIA DCH |
 | Acesso web à BMC | `http://<endereco-bmc>` (ex.: 192.168.18.200) | Login admin |
-| Permissão admin | — | Para gravar em `Program Files` e agendar tarefa |
+| Permissão admin | — | Para gravar em `D:\ipmi-fan-controller` e agendar tarefa |
 
 ---
 
@@ -81,7 +81,7 @@ run_visible.bat
 ```
 ou:
 ```
-cd /d "C:\Program Files\ipmicfg\app"
+cd /d "D:\ipmi-fan-controller"
 "C:\Program Files\nodejs\node.exe" controller.js
 ```
 
@@ -194,7 +194,7 @@ As **quatro** curvas (edite na aba **Curvas** da web UI ou em `config.json`):
 
 **Monitorar** sem abrir janela:
 ```bat
-type "C:\Program Files\ipmicfg\app\logs\fan_controller.log"
+type "D:\ipmi-fan-controller\logs\fan_controller.log"
 ```
 Ou em PowerShell: `Get-Content ...\fan_controller.log -Tail 30`.
 
