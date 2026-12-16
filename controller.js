@@ -15,7 +15,7 @@
  *
  * Uso: node controller.js
  */
-const { spawn, execFile } = require('child_process');
+const { spawn, execFile, execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -569,13 +569,35 @@ process.on('SIGTERM', shutdown);
 
 // Bloqueio de instância única (evita dois controllers controlando as fans / conflito de porta)
 const LOCK_PATH = path.join(APP_DIR, '.controller.lock');
+function isControllerProcess(pid) {
+  // PID reuse (common after a hard reboot) makes process.kill(pid, 0) report a
+  // dead controller as alive. Verify the PID actually belongs to controller.js.
+  try {
+    const cmd = '$p = Get-CimInstance Win32_Process -Filter "ProcessId=' + Number(pid) +
+      '"; if ($p) { $p.Name + "|" + $p.CommandLine }';
+    const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], {
+      encoding: 'utf8', timeout: 8000, windowsHide: true,
+    }).trim();
+    return /node\.exe/i.test(out) && /controller\.js/i.test(out) && /ipmi-fan-controller/i.test(out);
+  } catch (_) {
+    return null; // unknown: be conservative and treat as running
+  }
+}
 function acquireLock() {
   try {
     if (fs.existsSync(LOCK_PATH)) {
       const oldPid = parseInt(fs.readFileSync(LOCK_PATH, 'utf8'), 10);
       if (oldPid && oldPid !== process.pid) {
-        try { process.kill(oldPid, 0); console.error('Outro controller já está rodando (PID ' + oldPid + ') — abortando.'); process.exit(1); }
-        catch (_) { /* PID morto → pode assumir o lock */ }
+        let alive = false;
+        try { process.kill(oldPid, 0); alive = true; } catch (_) { /* PID morto → pode assumir o lock */ }
+        if (alive) {
+          const real = isControllerProcess(oldPid);
+          if (real !== false) {
+            console.error('Outro controller já está rodando (PID ' + oldPid + ') — abortando.');
+            process.exit(1);
+          }
+          console.error('Lock obsoleto: PID ' + oldPid + ' pertence a outro processo (PID reutilizado) — assumindo o lock.');
+        }
       }
     }
     fs.writeFileSync(LOCK_PATH, String(process.pid));
