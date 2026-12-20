@@ -59,6 +59,7 @@ web BMC (getallsensors) + nvidia-smi ─▶ sensores ─▶ curvas ─▶ duties
 ## 4. Configuração Inicial (1ª vez)
 
 1. **Editar `config.json`** — principalmente `bmc.address` / `bmc.user` / `bmc.password`
+   (em produção, a senha fica na variável de ambiente `IPMI_BMC_PASSWORD` e o usuário em `IPMI_BMC_USER`, que vencem o `config.json`; com a senha no ambiente, o arquivo grava `password` vazio)
    (a leitura de sensores é via HTTP da web da BMC) e o `sensor.interval`.
 2. **Iniciar o app**:
    ```bat

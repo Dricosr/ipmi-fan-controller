@@ -32,6 +32,11 @@ const LOG_FILE = path.join(LOG_DIR, config.log.file || 'fan_controller.log');
 const SERVER_HOST = (config.server && config.server.host) || '127.0.0.1';
 const SERVER_PORT = (config.server && config.server.port) || 3041;
 const BMC = config.bmc || {};
+// Segredo da BMC pelo ambiente (regra da EP2: nenhuma chave/senha em arquivo). IPMI_BMC_USER e
+// IPMI_BMC_PASSWORD vencem o config.json; com a senha no ambiente, ela nunca e gravada no arquivo.
+const BMC_PASSWORD_FROM_ENV = !!process.env.IPMI_BMC_PASSWORD;
+if (process.env.IPMI_BMC_USER) BMC.user = process.env.IPMI_BMC_USER;
+if (BMC_PASSWORD_FROM_ENV) BMC.password = process.env.IPMI_BMC_PASSWORD;
 
 // Nomes físicos (silkscreen da placa) por slot — configuráveis via config.json.
 // Obs.: a BMC nomeia os slots de forma diferente; usamos BMC_NAMES (nomes que a
@@ -485,7 +490,10 @@ function startServer() {
             }
             fanMapping = cleanMap;
           }
-          config.bmc = { address: BMC.address, user: BMC.user, password: BMC.password };
+          // Senha vinda do ambiente nao vai para o arquivo: grava vazio (a UI que trocar a senha vale so
+          // ate reiniciar; atualize IPMI_BMC_PASSWORD).
+          config.bmc = { address: BMC.address, user: BMC.user, password: BMC_PASSWORD_FROM_ENV ? '' : BMC.password };
+          if (BMC_PASSWORD_FROM_ENV && nc.bmc && nc.bmc.password && nc.bmc.password !== '***') log('BMC: senha trocada pela UI so em memoria; atualize a variavel IPMI_BMC_PASSWORD');
           config.sensor = config.sensor || {}; config.sensor.interval = sensorIntervalSec;
           config.curves = curves; config.fanMapping = fanMapping;
           try { fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2)); } catch (e) { console.error('config nao salvo:', e.message); }
